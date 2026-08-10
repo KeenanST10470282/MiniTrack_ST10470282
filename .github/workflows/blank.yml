@@ -1,0 +1,61 @@
+name: Validate Docs Folder
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate-docs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check /docs folder exists
+        run: |
+          if [ ! -d "docs" ]; then
+            echo "ERROR: /docs folder is missing"
+            exit 1
+          fi
+          echo "docs folder found"
+
+      - name: Check required files exist
+        run: |
+          test -f docs/MiniTrack_ERD.png || (echo "Missing ERD image" && exit 1)
+          test -f docs/MiniTrack_Schema.sql || (echo "Missing SQL script" && exit 1)
+          test -f docs/MiniTrack_EndpointPlan.docx || (echo "Missing endpoint plan docx" && exit 1)
+          echo "All required files present"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install python-docx
+        run: pip install python-docx
+
+      - name: Validate the .docx file is a real, non-empty Word document
+        run: |
+          python - <<'EOF'
+          from docx import Document
+          import sys
+
+          path = "docs/MiniTrack_EndpointPlan.docx"
+          try:
+              document = Document(path)
+          except Exception as e:
+              print(f"ERROR: {path} could not be opened as a valid .docx file: {e}")
+              sys.exit(1)
+
+          paragraph_count = len(document.paragraphs)
+          table_count = len(document.tables)
+
+          if paragraph_count == 0 and table_count == 0:
+              print("ERROR: The .docx file appears to be empty")
+              sys.exit(1)
+
+          print(f"docx validated: {paragraph_count} paragraphs, {table_count} tables found")
+          EOF
+
